@@ -78,6 +78,7 @@ from urllib.parse import quote
 from ..utils.exceptions import ProcessingError, ValidationError
 from ..utils.logging import get_logger
 from ..utils.progress_tracker import get_progress_tracker
+from .config import config as extraction_config
 from .types import Entity, Relation, Triplet
 
 
@@ -454,22 +455,12 @@ class TripletExtractor:
                         )
                         method_options["device"] = all_options.get("device")
                     elif method_name == "llm":
-                        method_options["provider"] = all_options.get(
-                            "provider", "openai"
-                        )
-                        method_options["model"] = all_options.get(
-                            "llm_model", all_options.get("model")
-                        )
-                        # Ensure api_key is populated: check explicitly provided or fallback to env
-                        current_key = method_options.get("api_key")
-                        if not current_key:
-                            # Not found or empty/None, try environment
-                            import os
-                            provider_name = method_options.get("provider", "openai")
-                            env_key = f"{provider_name.upper()}_API_KEY"
-                            api_key = os.getenv(env_key)
-                            if api_key:
-                                method_options["api_key"] = api_key
+                        method_options.update(extraction_config.get_llm_config(
+                            provider=all_options.get("provider"),
+                            model=all_options.get("llm_model") or all_options.get("model"),
+                            api_key=all_options.get("api_key"),
+                            base_url=all_options.get("base_url"),
+                        ))
 
                     verbose_mode = options.get("verbose", False) or self.config.get("verbose", False)
                     if verbose_mode and method_name == "llm":

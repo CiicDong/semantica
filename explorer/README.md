@@ -111,6 +111,16 @@ Open a second terminal in `explorer/`:
 npm run dev
 ```
 
+Alternatively, from the repository root:
+
+```bash
+npm --prefix explorer ci
+npm run dev
+```
+
+Dependencies and the lockfile live in `explorer/`, so use `npm --prefix explorer ci`
+when installing from the root.
+
 Vite starts on **`http://localhost:5173`**. Open that URL in your browser. All `/api` and `/ws` requests are automatically proxied to the Python backend at `http://127.0.0.1:8000`.
 
 ---
@@ -145,6 +155,14 @@ This writes the compiled assets to `../semantica/static/`. The Python server the
 ---
 
 ## Environment variables
+
+Explorer authentication reads `SEMANTICA_API_KEY` and
+`SEMANTICA_ALLOW_ANONYMOUS` from the nearest `.env` in the working directory or
+its parents, or from the file selected by `SEMANTICA_ENV_FILE`. Process environment
+variables take precedence, including an explicit `SEMANTICA_ALLOW_ANONYMOUS=false`.
+This applies to REST routes and WebSocket connections; `--env-file` is not required
+for these authentication settings. Anonymous access still requires an explicit
+`true` value and is intended only for local development bound to `127.0.0.1`.
 
 | Variable | Default | Description |
 | --- | --- | --- |

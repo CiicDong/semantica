@@ -260,6 +260,7 @@ def configure_cache(
 # (api_key, token, etc.) are already filtered out by
 # ExtractionCache._generate_key, so they need not be excluded here.
 _GENERATION_CACHE_KEYS = frozenset({
+    "base_url",  # Different gateways can serve different models under one name.
     "max_tokens",
     "max_completion_tokens",
     "temperature",
@@ -1229,7 +1230,7 @@ def extract_entities_huggingface(
 
 def extract_entities_llm(
     text: str,
-    provider: str = "openai",
+    provider: Optional[str] = None,
     model: Optional[str] = None,
     silent_fail: bool = False,
     max_text_length: Optional[int] = None,
@@ -1250,6 +1251,14 @@ def extract_entities_llm(
     # Support llm_model parameter to disambiguate from ML model
     if "llm_model" in kwargs:
         model = kwargs.pop("llm_model")
+
+    resolved = config.get_llm_config(
+        provider=provider, model=model,
+        api_key=kwargs.get("api_key"), base_url=kwargs.get("base_url"),
+    )
+    provider = resolved.pop("provider")
+    model = resolved.pop("model", None)
+    kwargs.update(resolved)
     
     # Check cache
     cache_params = {
@@ -1962,7 +1971,7 @@ def extract_relations_huggingface(
 def extract_relations_llm(
     text: str,
     entities: List[Entity],
-    provider: str = "openai",
+    provider: Optional[str] = None,
     model: Optional[str] = None,
     silent_fail: bool = False,
     max_text_length: Optional[int] = None,
@@ -1991,6 +2000,14 @@ def extract_relations_llm(
     # Support llm_model parameter to disambiguate from ML model
     if "llm_model" in kwargs:
         model = kwargs.pop("llm_model")
+
+    resolved = config.get_llm_config(
+        provider=provider, model=model,
+        api_key=kwargs.get("api_key"), base_url=kwargs.get("base_url"),
+    )
+    provider = resolved.pop("provider")
+    model = resolved.pop("model", None)
+    kwargs.update(resolved)
     
     # Check cache
     cache_params = {
@@ -2675,7 +2692,7 @@ def extract_triplets_llm(
     text: str,
     entities: Optional[List[Entity]] = None,
     relations: Optional[List[Relation]] = None,
-    provider: str = "openai",
+    provider: Optional[str] = None,
     model: Optional[str] = None,
     silent_fail: bool = False,
     max_text_length: Optional[int] = None,
@@ -2700,6 +2717,14 @@ def extract_triplets_llm(
     # Support llm_model parameter to disambiguate from ML model
     if "llm_model" in kwargs:
         model = kwargs.pop("llm_model")
+
+    resolved = config.get_llm_config(
+        provider=provider, model=model,
+        api_key=kwargs.get("api_key"), base_url=kwargs.get("base_url"),
+    )
+    provider = resolved.pop("provider")
+    model = resolved.pop("model", None)
+    kwargs.update(resolved)
     
     # Check cache
     cache_params = {

@@ -61,6 +61,14 @@ def _isolate_semantic_extract_config():
     sys.modules[_CONFIG_MODULE_NAME] = _config_module
 
 
+@pytest.fixture(autouse=True)
+def _isolate_local_dotenv(monkeypatch, tmp_path):
+    """Keep developer-local model credentials out of test execution."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("", encoding="utf-8")
+    monkeypatch.setenv("SEMANTICA_ENV_FILE", str(env_file))
+
+
 _KNOWN_FAILURES = (
     Path(__file__).resolve().parent.parent
     / ".github"

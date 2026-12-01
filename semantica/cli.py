@@ -1126,12 +1126,28 @@ def doctor(cli_ctx: CLIContext, local_json: bool, deep_embeddings: bool) -> None
             hint="pip install 'semantica[embeddings-local]'",
         ))
 
-        # LLM provider keys
+        from .semantic_extract.config import Config as ExtractionConfig
+
+        model_config = ExtractionConfig(config_file=cli_ctx.config_path)
+        llm_config = model_config.get_llm_config()
+        selected_provider = llm_config["provider"]
+        key_required = selected_provider.lower() not in {"ollama", "huggingface_llm"}
+        key_ready = bool(llm_config.get("api_key")) or not key_required
+        key_note = "API key configured" if llm_config.get("api_key") else (
+            "API key not set" if key_required else "API key not required"
+        )
+        checks.append((
+            "LLM configuration", "ok" if key_ready else "warn",
+            f"{selected_provider}; model={llm_config.get('model', 'provider default')}; {key_note}",
+            None if key_ready else "configure SEMANTICA_LLM_* in .env",
+        ))
+
+        # LLM provider keys, including .env; never print credential fragments.
         for provider, var in [("OpenAI", "OPENAI_API_KEY"), ("Anthropic", "ANTHROPIC_API_KEY"),
                                ("Groq", "GROQ_API_KEY")]:
-            val = os.environ.get(var, "")
+            val = model_config.get_api_key(provider.lower())
             if val:
-                checks.append((provider, "ok", f"{var} set ({val[:8]}…)", None))
+                checks.append((provider, "ok", "API key configured", None))
             else:
                 checks.append((provider, "warn", f"{var} not set", f"export {var}=…"))
 
@@ -2844,7 +2860,9 @@ def normalize(cli_ctx: CLIContext, input_text: str, mode: str, domain: str,
               default="all", show_default=True)
 @click.option("--method", type=click.Choice(["pattern", "ml", "llm"]),
               default="ml", show_default=True)
-@click.option("--model", default=None, help="LLM model when using --method llm.")
+@click.option("--provider", default=None, help="Override the configured LLM provider.")
+@click.option("--model", default=None, help="Override the configured LLM model.")
+@click.option("--base-url", default=None, help="Override the OpenAI-compatible or Ollama endpoint.")
 @click.option("--confidence", default=0.5, type=float, show_default=True,
               help="Minimum confidence 0.0-1.0.")
 @click.option("--temporal", is_flag=True, default=False, help="Also extract temporal bounds.")
@@ -2856,7 +2874,8 @@ def normalize(cli_ctx: CLIContext, input_text: str, mode: str, domain: str,
 @click.pass_obj
 def extract(
     cli_ctx: CLIContext, input_path: str, mode: str, method: str,
-    model: Optional[str], confidence: float, temporal: bool,
+    provider: Optional[str], model: Optional[str], base_url: Optional[str],
+    confidence: float, temporal: bool,
     fmt: str, output: Optional[str], local_json: bool,
 ) -> None:
     """Run extraction (NER, relations, triplets, events) on text or files.
@@ -2864,7 +2883,7 @@ def extract(
     \b
     Examples:
       semantica extract "Alice signed the contract with Acme Corp."
-      semantica extract report.pdf --mode triplets --method llm --model claude-sonnet-4-6
+      semantica extract notes.txt --mode triplets --method llm
       cat text.txt | semantica extract - --mode relations
     """
     cli_ctx = _require_ctx(cli_ctx)
@@ -2884,7 +2903,16 @@ def extract(
             )
 
             extractor_config: Dict[str, Any] = {"min_confidence": confidence}
-            if model:
+            if method == "llm":
+                from .semantic_extract.config import Config as ExtractionConfig
+
+                llm_config = ExtractionConfig(config_file=cli_ctx.config_path).get_llm_config(
+                    provider=provider, model=model, base_url=base_url,
+                )
+                if "model" in llm_config:
+                    llm_config["llm_model"] = llm_config.pop("model")
+                extractor_config.update(llm_config)
+            elif model:
                 extractor_config["llm_model"] = model
 
             def _run_single(

@@ -8,13 +8,13 @@ directly via ``app.state.ws_manager``.
 """
 
 import hmac
-import os
 from typing import Optional
 
 from fastapi import Request, HTTPException, Security, status
 from fastapi.security.api_key import APIKeyHeader
 
 from ..context.agent_memory import AgentMemory
+from ..semantic_extract.config import config
 from .markdown_resources import MarkdownResourceRegistry
 from .session import GraphSession
 
@@ -22,16 +22,16 @@ _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def get_expected_api_key() -> Optional[str]:
-    """Read the configured API key from the environment on every call.
+    """Read the API key from the process environment or .env on every call.
 
     Read fresh (not cached) so tests and ops tooling can rotate the key
     without restarting the process.
     """
-    return os.environ.get("SEMANTICA_API_KEY") or None
+    return config.get_env("SEMANTICA_API_KEY") or None
 
 
 def anonymous_access_allowed() -> bool:
-    return os.environ.get("SEMANTICA_ALLOW_ANONYMOUS", "").strip().lower() == "true"
+    return config.get_env("SEMANTICA_ALLOW_ANONYMOUS", "").strip().lower() == "true"
 
 
 def is_valid_api_key(candidate: Optional[str]) -> bool:

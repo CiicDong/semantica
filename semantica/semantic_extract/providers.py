@@ -2157,15 +2157,27 @@ class ProviderPool:
 _provider_pool = ProviderPool()
 
 
-def create_provider(name: str, use_pool: bool = True, **kwargs) -> BaseProvider:
+def create_provider(name: Optional[str] = None, use_pool: bool = True, **kwargs) -> BaseProvider:
     """
     Create provider - checks registry for custom providers.
 
     Args:
-        name: Provider name
+        name: Provider name, or the shared LLM configuration when omitted.
         use_pool: Whether to use the provider pool (default: True)
         **kwargs: Provider arguments
     """
+    resolved = config.get_llm_config(
+        provider=name, model=kwargs.get("model"),
+        api_key=kwargs.get("api_key"), base_url=kwargs.get("base_url"),
+    )
+    name = resolved.pop("provider")
+    # Registered providers retain the contract that only caller-supplied
+    # kwargs reach their constructors. Built-ins share the .env defaults.
+    if not provider_registry.get(name):
+        kwargs = {**kwargs, **resolved}
+        if kwargs.get("model") is None:
+            kwargs.pop("model", None)
+
     if use_pool:
         return _provider_pool.get(name, **kwargs)
 

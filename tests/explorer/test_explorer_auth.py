@@ -10,6 +10,9 @@ handshake, which can't use the same FastAPI Depends() plumbing since
 browsers can't set custom headers on a WebSocket handshake.
 """
 
+import os
+from pathlib import Path
+
 import pytest
 
 from semantica.context.context_graph import ContextGraph
@@ -32,12 +35,16 @@ def _build_sample_graph() -> ContextGraph:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     # create_app() reads the allowed origins from the environment, so an
     # ALLOWED_ORIGINS or EXPLORER_CORS_ORIGINS exported in the developer's
     # shell would replace the defaults these tests rely on.
     monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
     monkeypatch.delenv("EXPLORER_CORS_ORIGINS", raising=False)
+    # Authentication tests must not inherit a developer's local .env policy.
+    env_file = tmp_path / ".env"
+    env_file.write_text("", encoding="utf-8")
+    monkeypatch.setenv("SEMANTICA_ENV_FILE", str(env_file))
     session = GraphSession(_build_sample_graph())
     app = create_app(session=session)
     with TestClient(app) as test_client:
@@ -124,6 +131,54 @@ def test_anonymous_opt_in_allows_requests_without_a_key(client, monkeypatch):
     resp = client.get("/api/graph/nodes")
 
     assert resp.status_code == 200
+
+
+def test_dotenv_anonymous_opt_in_allows_json_import(client, monkeypatch):
+    monkeypatch.delenv("SEMANTICA_ALLOW_ANONYMOUS", raising=False)
+    monkeypatch.delenv("SEMANTICA_API_KEY", raising=False)
+    Path(os.environ["SEMANTICA_ENV_FILE"]).write_text(
+        "SEMANTICA_ALLOW_ANONYMOUS=true\n", encoding="utf-8"
+    )
+    response = client.post("/api/import", files={
+        "file": ("graph.json", '{"nodes":[{"id":"test-node","text":"test"}],"edges":[]}', "application/json")
+    })
+    assert response.status_code == 200
+    assert response.json()["nodes_imported"] == 1
+
+
+def test_process_can_disable_dotenv_anonymous_access(client, monkeypatch):
+    monkeypatch.setenv("SEMANTICA_ALLOW_ANONYMOUS", "false")
+    monkeypatch.delenv("SEMANTICA_API_KEY", raising=False)
+    Path(os.environ["SEMANTICA_ENV_FILE"]).write_text(
+        "SEMANTICA_ALLOW_ANONYMOUS=true\n", encoding="utf-8"
+    )
+    assert client.get("/api/graph/nodes").status_code == 503
+
+
+def test_dotenv_key_is_enforced_and_can_be_overridden(client, monkeypatch):
+    monkeypatch.delenv("SEMANTICA_ALLOW_ANONYMOUS", raising=False)
+    monkeypatch.delenv("SEMANTICA_API_KEY", raising=False)
+    Path(os.environ["SEMANTICA_ENV_FILE"]).write_text(
+        "SEMANTICA_API_KEY=file-key\n", encoding="utf-8"
+    )
+    assert client.get("/api/graph/nodes").status_code == 401
+    assert client.get("/api/graph/nodes", headers={"X-API-Key": "file-key"}).status_code == 200
+    monkeypatch.setenv("SEMANTICA_API_KEY", "process-key")
+    assert client.get("/api/graph/nodes", headers={"X-API-Key": "file-key"}).status_code == 401
+    assert client.get("/api/graph/nodes", headers={"X-API-Key": "process-key"}).status_code == 200
+
+
+def test_dotenv_key_also_protects_websocket(client, monkeypatch):
+    monkeypatch.delenv("SEMANTICA_ALLOW_ANONYMOUS", raising=False)
+    monkeypatch.delenv("SEMANTICA_API_KEY", raising=False)
+    Path(os.environ["SEMANTICA_ENV_FILE"]).write_text(
+        "SEMANTICA_API_KEY=file-key\n", encoding="utf-8"
+    )
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws/graph-updates?api_key=wrong-key"):
+            pass
+    with client.websocket_connect("/ws/graph-updates?api_key=file-key") as websocket:
+        assert websocket.receive_json()["event"] == "connection_ack"
 
 
 # ---------------------------------------------------------------------------

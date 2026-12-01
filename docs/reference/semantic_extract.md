@@ -30,7 +30,73 @@ pip install semantica[models-huggingface]
 pip install semantica[llm-groq]    # or llm-openai
 ```
 
-**Step 2: Set API Keys** (for LLM methods only)
+**Step 2: Configure the model** (for LLM methods only)
+
+Copy `.env.example` to `.env` in your project directory and set the model once:
+
+```dotenv
+SEMANTICA_LLM_PROVIDER=openai
+SEMANTICA_LLM_MODEL=your-model-name
+SEMANTICA_LLM_API_KEY=your-api-key
+# Optional, for an OpenAI-compatible gateway:
+# SEMANTICA_LLM_BASE_URL=https://your-gateway.example/v1
+```
+
+The nearest `.env` in the working directory or its parents is read automatically.
+To select a different file, set `SEMANTICA_ENV_FILE` before starting the process.
+The configuration reader does not modify `os.environ` or require a call to
+`load_dotenv()`. `.env` is ignored by Git; keep real credentials out of `.env.example`.
+
+These defaults are shared by `NERExtractor`, `RelationExtractor`,
+`TripletExtractor` in LLM mode, `LLMExtraction`, and `create_provider()`:
+
+```python
+from semantica.semantic_extract import NERExtractor, RelationExtractor
+
+ner = NERExtractor(method="llm")
+rel = RelationExtractor(method="llm")
+entities = ner.extract(text)
+relationships = rel.extract(text, entities=entities)
+```
+
+The native CLI reads the same configuration:
+
+```bash
+semantica extract notes.txt --method llm --mode relations --output extracted.json
+```
+
+`semantica doctor` reports the selected provider and model and whether a key is
+configured, without printing any part of the credential. This checks configuration,
+not whether the remote model service is reachable.
+
+Explicit Python arguments or CLI `--provider`, `--model`, and `--base-url` take
+precedence over shared defaults. Process environment variables take precedence
+over `.env`. Existing provider-specific variables such as `DEEPSEEK_API_KEY`,
+`OPENAI_API_KEY`, and `OLLAMA_BASE_URL` remain supported. Shared model, key, and
+endpoint values associated with a different provider are not reused when the
+provider is overridden. Provider settings explicitly supplied with
+`config.set_provider()` also retain their existing precedence.
+
+Supported provider identifiers include `openai`, `deepseek`, `ollama`, `anthropic`,
+`gemini`, `groq`, and `novita`. Use `openai` with `SEMANTICA_LLM_BASE_URL` for a
+custom OpenAI-compatible service. For `ollama`, use the server URL and an installed
+model name; an API key is not required. Other built-in providers use their standard
+service endpoints. Install the matching `semantica[llm-...]` extra separately.
+
+If using a CLI YAML/JSON config file, its `llm_provider` (or `llm`) section supplies
+defaults as well:
+
+```yaml
+llm_provider:
+  name: deepseek
+  model: your-model-name
+  api_key_env: DEEPSEEK_API_KEY
+```
+
+Run `semantica --config config.yaml extract notes.txt --method llm --mode relations`.
+Explicit arguments and environment settings override this section.
+
+You can also continue setting credentials in your shell:
 
 ```bash
 export GROQ_API_KEY="your_groq_key_here"

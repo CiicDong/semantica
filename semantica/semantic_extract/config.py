@@ -6,6 +6,8 @@ supporting multiple configuration sources including environment variables, confi
 and programmatic configuration.
 
 Supported Configuration Sources:
+    - .env: nearest working-directory ancestor, or SEMANTICA_ENV_FILE
+    - Shared LLM defaults: SEMANTICA_LLM_PROVIDER/MODEL/API_KEY/BASE_URL
     - Environment variables: OPENAI_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, NOVITA_API_KEY, etc.
     - Config files: YAML, JSON, TOML formats
     - Programmatic: Python API for setting provider configurations
@@ -23,7 +25,7 @@ Key Features:
     - Config file support (YAML, JSON, TOML formats)
     - Programmatic configuration via Python API
     - Provider-specific configuration management
-    - Automatic fallback chain (config file -> environment -> defaults)
+    - Shared defaults from .env, environment, and explicit Python arguments
     - Global config instance for easy access
 
 Main Classes:
@@ -44,11 +46,13 @@ import multiprocessing
 from pathlib import Path
 from typing import Dict, Optional, Any
 
+from dotenv import dotenv_values, find_dotenv
+
 from ..utils.logging import get_logger
 
 
 class Config:
-    """Configuration manager - supports .env files, environment variables, and programmatic config."""
+    """Shared extraction configuration from .env, environment, and Python."""
 
     def __init__(self, config_file: Optional[str] = None):
         """Initialize configuration manager."""
@@ -103,15 +107,10 @@ class Config:
 
     def _load_env_vars(self):
         """Load configuration from environment variables."""
-        # Common environment variable patterns
-        providers = ["openai", "gemini", "groq", "anthropic", "ollama", "novita"]
-        for provider in providers:
-            env_key = f"{provider.upper()}_API_KEY"
-            api_key = os.getenv(env_key)
-            if api_key:
-                if provider not in self._configs:
-                    self._configs[provider] = {}
-                self._configs[provider]["api_key"] = api_key
+        # Read provider credentials at use time so environment changes do not
+        # leave stale keys in the process-wide config or the provider pool.
+        file_env, process_env = self._environment_layers()
+        environment = {**file_env, **process_env}
 
         # Optimization / cache settings from the environment. This lets users
         # opt into persistent caching without a config file — e.g.
@@ -122,7 +121,7 @@ class Config:
             "SEMANTICA_CACHE_PATH": "cache_path",
         }
         for env_key, opt_key in env_str_opts.items():
-            val = os.getenv(env_key)
+            val = environment.get(env_key)
             if val:
                 opt[opt_key] = val
         env_int_opts = {
@@ -130,15 +129,103 @@ class Config:
             "SEMANTICA_CACHE_SIZE": "cache_size",
         }
         for env_key, opt_key in env_int_opts.items():
-            val = os.getenv(env_key)
+            val = environment.get(env_key)
             if val is not None:
                 try:
                     opt[opt_key] = int(val)
                 except ValueError:
                     self.logger.warning(f"Ignoring non-integer {env_key}={val!r}")
-        enable = os.getenv("SEMANTICA_CACHE_ENABLED")
+        enable = environment.get("SEMANTICA_CACHE_ENABLED")
         if enable is not None:
             opt["enable_cache"] = enable.strip().lower() in {"1", "true", "yes", "on"}
+
+    @staticmethod
+    def _environment_layers():
+        """Read the nearest .env without modifying the process environment."""
+        explicit_path = os.getenv("SEMANTICA_ENV_FILE")
+        dotenv_path = explicit_path or find_dotenv(usecwd=True)
+        if explicit_path and not Path(explicit_path).is_file():
+            raise ValueError("SEMANTICA_ENV_FILE does not point to a file")
+        values = dotenv_values(dotenv_path, encoding="utf-8-sig") if dotenv_path else {}
+        file_env = {key: value for key, value in values.items() if value is not None}
+        return file_env, os.environ
+
+    def get_llm_config(
+        self,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Resolve shared LLM defaults for extractors and provider creation.
+
+        Explicit arguments win, followed by process environment, .env, and
+        configuration-file defaults. set_provider() remains an explicit
+        programmatic override. Defaults for a different provider are never
+        reused when the caller explicitly selects another provider.
+        """
+        file_env, process_env = self._environment_layers()
+        file_config = self._configs.get("llm_provider") or self._configs.get("llm", {})
+
+        def env_value(*keys):
+            for layer in (process_env, file_env):
+                for key in keys:
+                    value = layer.get(key)
+                    if value and value.strip():
+                        return value.strip()
+            return None
+
+        configured_provider = (
+            env_value("SEMANTICA_LLM_PROVIDER")
+            or file_config.get("provider")
+            or file_config.get("name")
+        )
+        selected = (provider or configured_provider or "openai").strip()
+        provider_config = self._configs.get(selected, {})
+        prefix = selected.upper()
+        resolved = {"provider": selected}
+        file_provider = (
+            file_config.get("provider") or file_config.get("name") or configured_provider
+        )
+        file_defaults_apply = not file_provider or selected.lower() == file_provider.lower()
+
+        for field, explicit in (("model", model), ("api_key", api_key), ("base_url", base_url)):
+            environment_value = None
+            for layer in (process_env, file_env):
+                layer_provider = (
+                    layer.get("SEMANTICA_LLM_PROVIDER") or configured_provider or ""
+                ).strip()
+                keys = []
+                if not layer_provider or selected.lower() == layer_provider.lower():
+                    keys.append(f"SEMANTICA_LLM_{field.upper()}")
+                keys.append(f"{prefix}_{field.upper()}")
+                if field == "api_key" and file_defaults_apply and file_config.get("api_key_env"):
+                    keys.append(file_config["api_key_env"])
+                for key in keys:
+                    candidate = layer.get(key)
+                    if candidate and candidate.strip():
+                        environment_value = candidate.strip()
+                        break
+                if environment_value:
+                    break
+            value = (
+                explicit
+                or provider_config.get(field)
+                or environment_value
+                or (file_config.get(field) if file_defaults_apply else None)
+            )
+            if value:
+                resolved[field] = value
+        return resolved
+
+    def get_env(self, name: str, default: Optional[str] = None) -> Optional[str]:
+        """Read a setting from the process environment, then the nearest .env.
+
+        An explicitly empty process variable still overrides the file. This is
+        especially important for authentication policy and credential rotation.
+        """
+        file_env, process_env = self._environment_layers()
+        return process_env.get(name, file_env.get(name, default))
 
     def set_provider(self, name: str, **config):
         """Set provider config programmatically."""
@@ -154,19 +241,15 @@ class Config:
         if name in self._configs:
             return self._configs[name]
 
-        # Fallback to environment variables
-        env_key = f"{name.upper()}_API_KEY"
-        api_key = os.getenv(env_key)
-        if api_key:
-            return {"api_key": api_key}
-
-        return {}
+        return {
+            key: value
+            for key, value in self.get_llm_config(provider=name).items()
+            if key != "provider"
+        }
 
     def get_api_key(self, provider: str) -> Optional[str]:
         """Get API key with fallback chain: config -> env -> None."""
-        if provider in self._configs:
-            return self._configs[provider].get("api_key")
-        return os.getenv(f"{provider.upper()}_API_KEY")
+        return self.get_llm_config(provider=provider).get("api_key")
 
     def get(self, key: str, default: Any = None) -> Any:
         """

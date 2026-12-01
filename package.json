@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Graph-Native Infrastructure for Context and Accountable AI Systems",
+  "scripts": {
+    "dev": "npm --prefix explorer run dev"
+  },
   "keywords": [
     "pi-package",
     "semantica",

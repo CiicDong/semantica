@@ -62,11 +62,12 @@ License: MIT
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..utils.exceptions import ProcessingError
 from ..utils.logging import get_logger
 from ..utils.progress_tracker import get_progress_tracker
+from .config import config as extraction_config
 from .ner_extractor import Entity
 from .providers import create_provider
 from .relation_extractor import Relation
@@ -120,7 +121,7 @@ def _find_span_in_text(needle: str, text: str, occupied: set) -> tuple:
 class LLMExtraction:
     """LLM-based extraction and enhancement."""
 
-    def __init__(self, provider: str = "openai", **config):
+    def __init__(self, provider: Optional[str] = None, **config):
         """
         Initialize LLM extraction.
 
@@ -132,6 +133,12 @@ class LLMExtraction:
                 - temperature: Temperature for generation (None = use model's default)
         """
         self.logger = get_logger("llm_extraction")
+        resolved = extraction_config.get_llm_config(
+            provider=provider, model=config.get("model"),
+            api_key=config.get("api_key"), base_url=config.get("base_url"),
+        )
+        provider = resolved.pop("provider")
+        config.update(resolved)
         self.config = config
         self.progress_tracker = get_progress_tracker()
         # Ensure progress tracker is enabled
