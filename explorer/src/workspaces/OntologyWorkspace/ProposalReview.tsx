@@ -286,7 +286,7 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
   if (!proposal) {
     return (
       <div style={containerStyle}>
-        <div style={{ color: "#8fa8c6", fontSize: "14px" }}>Loading proposal...</div>
+        <div style={{ color: "#8fa8c6", fontSize: "14px" }}>正在加载提案…</div>
       </div>
     );
   }
@@ -308,18 +308,18 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
             <>
               <button style={buttonStyle} onClick={approveProposal}>
                 <CheckCircle size={12} />
-                Approve
+                批准
               </button>
               <button style={buttonStyle} onClick={rejectProposal}>
                 <XCircle size={12} />
-                Reject
+                驳回
               </button>
             </>
           )}
           {proposal.state === "approved" && (
             <button style={buttonStyle} onClick={publishProposal}>
               <Send size={12} />
-              Publish
+              发布
             </button>
           )}
         </div>
@@ -329,10 +329,10 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
         <div style={diffPanelStyle}>
           <h2 style={{ margin: "0 0 16px", color: "#ebf3ff", fontSize: "14px", fontWeight: "600" }}>
             <GitMerge size={16} style={{ marginRight: "8px", verticalAlign: "middle" }} />
-            Diff Viewer
+            变更对比
           </h2>
           {diff.length === 0 ? (
-            <div style={{ color: "#8fa8c6", fontSize: "13px" }}>No changes detected</div>
+            <div style={{ color: "#8fa8c6", fontSize: "13px" }}>没有变更</div>
           ) : (
             diff.map((change, index) => (
               <div
@@ -358,7 +358,7 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
 
           <div style={{ marginTop: "20px", paddingTop: "16px", borderTop: "1px solid rgba(140, 192, 255, 0.12)" }}>
             <h3 style={{ margin: "0 0 12px", color: "#ebf3ff", fontSize: "13px", fontWeight: "600" }}>
-              Impact Analysis
+              影响分析
             </h3>
             <pre style={{ background: "rgba(3, 9, 18, 0.8)", padding: "12px", borderRadius: "6px", color: "#ebf3ff", fontSize: "12px", overflow: "auto" }}>
               {JSON.stringify(proposal.impact_analysis, null, 2)}
@@ -367,7 +367,7 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
 
           <div style={{ marginTop: "16px" }}>
             <h3 style={{ margin: "0 0 12px", color: "#ebf3ff", fontSize: "13px", fontWeight: "600" }}>
-              SHACL Validation
+              SHACL 校验
             </h3>
             <pre style={{ background: "rgba(3, 9, 18, 0.8)", padding: "12px", borderRadius: "6px", color: "#ebf3ff", fontSize: "12px", overflow: "auto" }}>
               {JSON.stringify(proposal.shacl_validation, null, 2)}
@@ -378,11 +378,11 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
         <div style={commentsPanelStyle}>
           <h2 style={{ margin: "0 0 16px", color: "#ebf3ff", fontSize: "14px", fontWeight: "600" }}>
             <MessageSquare size={16} style={{ marginRight: "8px", verticalAlign: "middle" }} />
-            Comments ({proposal.comments.length})
+            评论（{proposal.comments.length})
           </h2>
           <div style={{ flex: 1, overflow: "auto", marginBottom: "12px" }}>
             {proposal.comments.length === 0 ? (
-              <div style={{ color: "#8fa8c6", fontSize: "13px" }}>No comments yet</div>
+              <div style={{ color: "#8fa8c6", fontSize: "13px" }}>暂无评论</div>
             ) : (
               proposal.comments.map((comment) => (
                 <div
@@ -411,14 +411,14 @@ export function ProposalReview({ proposalId }: { proposalId: string }) {
           {selectedElement && (
             <div>
               <textarea
-                placeholder="Add a comment..."
+                placeholder="输入评论…"
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 style={textareaStyle}
               />
               <button style={buttonStyle} onClick={addComment} disabled={!commentText}>
                 <Send size={12} />
-                Add Comment
+                发表评论
               </button>
             </div>
           )}

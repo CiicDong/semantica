@@ -88,12 +88,12 @@ const PREVIEW_DOTS = Array.from({ length: 42 }, (_, i) => ({
 }));
 
 const navItems: NavItem[] = [
-  { id: 'explore', label: 'Knowledge Explorer', hint: 'Graph and vocabulary browsing', icon: Database },
-  { id: 'analyze', label: 'Analyze', hint: 'Query and inspect the dataset', icon: FileSearch },
-  { id: 'decisions', label: 'Decisions', hint: 'Decision chains and precedent review', icon: Scale },
-  { id: 'enrich', label: 'Enrich', hint: 'Import, export, and merge workflows', icon: GitBranchPlus },
-  { id: 'manage', label: 'Manage', hint: 'Lineage and governance tooling', icon: Settings2 },
-  { id: 'ontology-hub', label: 'Ontology Hub', hint: 'Schema governance, registry, and vocabulary management', icon: GitMerge },
+  { id: 'explore', label: '知识浏览器', hint: '浏览图谱与词表', icon: Database },
+  { id: 'analyze', label: '分析', hint: '查询和检查数据集', icon: FileSearch },
+  { id: 'decisions', label: '决策', hint: '追溯决策过程与关联记录', icon: Scale },
+  { id: 'enrich', label: '数据处理', hint: '导入、导出与合并数据', icon: GitBranchPlus },
+  { id: 'manage', label: '管理', hint: '数据血缘与治理', icon: Settings2 },
+  { id: 'ontology-hub', label: '本体中心', hint: '本体建模、注册表与词表管理', icon: GitMerge },
 ];
 
 function readInitialWorkspace(): WorkspaceId {
@@ -1492,7 +1492,7 @@ function WorkspaceShell({
 }
 
 function WorkspaceFallback() {
-  return <div className="workspace-loading">Loading workspace…</div>;
+  return <div className="workspace-loading">正在加载工作区…</div>;
 }
 
 function getNumberStat(payload: GraphStatsPayload, keys: Array<keyof GraphStatsPayload>) {
@@ -1573,25 +1573,25 @@ function WelcomeScreen({
       onClick: onOpenVocabulary,
     },
     {
-      label: 'Analyze',
+      label: '分析',
       description: 'Inference and queries',
       icon: BrainCircuit,
       onClick: onOpenReasoning,
     },
     {
-      label: 'Decisions',
-      description: 'Chains and precedents',
+      label: '决策',
+      description: '追溯决策过程与关联记录',
       icon: Scale,
       onClick: onOpenDecisions,
     },
     {
-      label: 'Enrich',
+      label: '数据处理',
       description: 'Import and resolve',
       icon: GitBranchPlus,
       onClick: onOpenImport,
     },
     {
-      label: 'Manage',
+      label: '管理',
       description: 'Lineage and ontology',
       icon: ShieldCheck,
       onClick: onOpenManage,
@@ -1614,7 +1614,7 @@ function WelcomeScreen({
 
             <div className="landing-kicker" aria-label="Product category">
               <span className="landing-kicker-mark" aria-hidden="true" />
-              Knowledge Explorer
+              知识浏览器
             </div>
 
             <h1 className="landing-title">
@@ -1878,7 +1878,7 @@ export default function App() {
     if (activeWorkspace === 'analyze') {
       return (
         <WorkspaceShell
-          title="Analyze"
+          title="分析"
           subtitle="Query the active graph and test inference rules."
           kicker={analyzeView === 'reasoning' ? 'Reasoning Engine' : 'SPARQL Query'}
           tabs={
@@ -1904,9 +1904,9 @@ export default function App() {
     if (activeWorkspace === 'decisions') {
       return (
         <WorkspaceShell
-          title="Decisions"
-          subtitle="Inspect decision chains, causal context, and precedent matches."
-          kicker="Decision Intelligence"
+          title="决策"
+          subtitle="查看每项决策的处理过程及关联记录。"
+          kicker="决策追溯"
         >
           <ErrorBoundary key="decisions">
             <Suspense fallback={<WorkspaceFallback />}>
@@ -1920,7 +1920,7 @@ export default function App() {
     if (activeWorkspace === 'enrich') {
       return (
         <WorkspaceShell
-          title="Enrich"
+          title="数据处理"
           subtitle="Import, export, reconcile, and audit graph entities."
           kicker="Knowledge Audit"
           tabs={
@@ -1935,7 +1935,7 @@ export default function App() {
                 Entity Resolution
               </button>
               <button className="workspace-tab" data-active={enrichView === 'registry'} onClick={() => setEnrichView('registry')}>
-                Registry
+                注册表
               </button>
             </>
           }
@@ -1955,9 +1955,9 @@ export default function App() {
     if (activeWorkspace === 'ontology-hub') {
       return (
         <WorkspaceShell
-          title="Ontology Hub"
-          subtitle="Load, browse, edit, and govern ontologies and vocabularies."
-          kicker="Schema Governance"
+          title="本体中心"
+          subtitle="加载、浏览和编辑本体与词表。"
+          kicker="模型治理"
           compact
         >
           <ErrorBoundary key="ontology-hub">
@@ -1977,7 +1977,7 @@ export default function App() {
 
     return (
       <WorkspaceShell
-        title="Manage"
+        title="管理"
         subtitle="Review provenance, lineage, ontology, and governance context."
         kicker="Graph Governance"
         tabs={
@@ -2013,7 +2013,7 @@ export default function App() {
       <style>{shellStyles}</style>
       <div className="app-shell">
         <aside className="app-rail">
-          <button className="brand-pill" title="Semantica Knowledge Explorer" onClick={() => switchWorkspace('welcome')} style={{ cursor: 'pointer', border: '1px solid rgba(127,208,255,0.18)' }}>SKE</button>
+          <button className="brand-pill" title="Semantica 知识浏览器" onClick={() => switchWorkspace('welcome')} style={{ cursor: 'pointer', border: '1px solid rgba(127,208,255,0.18)' }}>SKE</button>
           {navItems.map(({ id, label, hint, icon: Icon }) => (
             <button
               key={id}

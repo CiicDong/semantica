@@ -45,11 +45,11 @@ const ENTITY_TYPE_COLORS: Record<string, string> = {
 };
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
-  class: "Class",
-  property: "Property",
-  individual: "Individual",
-  concept: "Concept",
-  scheme: "Scheme",
+  class: "类",
+  property: "属性",
+  individual: "个体",
+  concept: "概念",
+  scheme: "概念方案",
   unknown: "Entity",
 };
 
@@ -130,7 +130,7 @@ function ResultRow({
       )}
       {result.source_ontology && (
         <div style={{ color: "#5a7a9a", fontSize: 10 }}>
-          From: {result.source_ontology}
+          来源： {result.source_ontology}
         </div>
       )}
     </div>
@@ -213,7 +213,7 @@ function DetailPanel({
         <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           <BookOpen size={14} color="#d2a8ff" />
           <span style={{ color: "#ebf3ff", fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Entity Detail
+            实体详情
           </span>
         </div>
         <button onClick={onClose} style={closeDetailBtnStyle}>
@@ -249,7 +249,7 @@ function DetailPanel({
           </div>
 
           {detail.definition && (
-            <DetailSection label="Definition">
+            <DetailSection label="定义">
               <p style={{ margin: 0, color: "#c6d4e3", fontSize: 13, lineHeight: 1.6 }}>
                 {detail.definition}
               </p>
@@ -257,20 +257,20 @@ function DetailPanel({
           )}
 
           {detail.instance_count > 0 && (
-            <DetailSection label="Instances">
+            <DetailSection label="实例">
               <span style={{ color: "#9ee8d7", fontSize: 14, fontWeight: 800 }}>
                 {detail.instance_count.toLocaleString()}
               </span>
             </DetailSection>
           )}
 
-          <CollapsibleList label="Superclasses / Broader" items={detail.superclasses} />
-          <CollapsibleList label="Subclasses / Narrower" items={detail.subclasses} />
-          <CollapsibleList label="Domain" items={detail.domain} />
-          <CollapsibleList label="Range" items={detail.range} />
+          <CollapsibleList label="父类／上位概念" items={detail.superclasses} />
+          <CollapsibleList label="子类／下位概念" items={detail.subclasses} />
+          <CollapsibleList label="定义域" items={detail.domain} />
+          <CollapsibleList label="值域" items={detail.range} />
 
           {detail.source_ontology && (
-            <DetailSection label="Source Ontology">
+            <DetailSection label="来源本体">
               <span style={{ color: "#c6d4e3", fontSize: 12, fontFamily: "monospace" }}>
                 {detail.source_ontology}
               </span>
@@ -284,7 +284,7 @@ function DetailPanel({
             style={openUriStyle}
           >
             <ExternalLink size={11} />
-            Open URI
+            打开 URI
           </a>
         </div>
       )}
@@ -350,7 +350,7 @@ export function OntologySearch() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search classes, properties, concepts…"
+            placeholder="搜索类、属性或概念…"
             style={searchInputStyle}
           />
           {searching && <Loader2 size={13} color="#4aa3ff" style={{ animation: "spin 0.8s linear infinite", flexShrink: 0 }} />}
@@ -371,7 +371,7 @@ export function OntologySearch() {
                 ...(entityType === t ? typeFilterBtnActive : typeFilterBtnIdle),
               }}
             >
-              {t === "all" ? "All" : ENTITY_TYPE_LABELS[t] || t}
+              {t === "all" ? "全部" : ENTITY_TYPE_LABELS[t] || t}
             </button>
           ))}
         </div>
@@ -384,7 +384,7 @@ export function OntologySearch() {
             <div style={hintStyle}>
               <Search size={20} color="rgba(74,163,255,0.2)" />
               <span style={{ color: "#6a7f97", fontSize: 12, marginTop: 8 }}>
-                Type to search across all loaded ontologies
+                在已加载的本体中搜索
               </span>
             </div>
           )}
